@@ -1,10 +1,11 @@
 from fastapi import FastAPI
+from fastapi import HTTPException
 from pydantic import BaseModel
 from typing import List, Optional
 from db import Database
 
 app = FastAPI()
-db = Database()
+db = None
 
 
 # --------- Pydantic схемы ---------
@@ -50,10 +51,16 @@ class SubmitData(BaseModel):
 
 # --------- API ---------
 
+def get_db():
+    global db
+    if db is None:
+        db = Database()
+    return db
+
 @app.post("/submitData")
 def submit_data(item: SubmitData):
     try:
-        pereval_id = db.add_pereval(item.dict())
+        pereval_id = get_db().add_pereval(item.dict())
 
         return {
             "status": 200,
@@ -67,3 +74,24 @@ def submit_data(item: SubmitData):
             "message": str(e),
             "id": None
         }
+
+
+@app.get("/submitData/{pereval_id}")
+def get_submit_data(pereval_id: int):
+    pereval = get_db().get_pereval_by_id(pereval_id)
+    if not pereval:
+        raise HTTPException(status_code=404, detail="Запись не найдена")
+    return pereval
+
+
+@app.patch("/submitData/{pereval_id}")
+def update_submit_data(pereval_id: int, item: SubmitData):
+    result = get_db().update_pereval(pereval_id, item.dict())
+    if result["state"] == 0 and result["message"] == "Запись с указанным id не найдена.":
+        raise HTTPException(status_code=404, detail=result["message"])
+    return result
+
+
+@app.get("/submitData/")
+def get_user_submit_data(user__email: str):
+    return get_db().get_perevals_by_email(user__email)

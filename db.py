@@ -1,5 +1,6 @@
 import os
 import psycopg2
+from psycopg2.extras import RealDictCursor
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -98,6 +99,176 @@ class Database:
         except Exception as e:
             # rollback произойдёт автоматически из-за with self.conn
             raise Exception(f"Ошибка при добавлении перевала: {e}")
+
+    def _build_pereval_response(self, row, images):
+        return {
+            "id": row["id"],
+            "beauty_title": row["beauty_title"],
+            "title": row["title"],
+            "other_titles": row["other_titles"],
+            "connect": row["connect"],
+            "add_time": row["add_time"].isoformat() if row["add_time"] else None,
+            "status": row["status"],
+            "user": {
+                "email": row["email"],
+                "fam": row["fam"],
+                "name": row["name"],
+                "otc": row["otc"],
+                "phone": row["phone"],
+            },
+            "coords": {
+                "latitude": str(row["latitude"]),
+                "longitude": str(row["longitude"]),
+                "height": row["height"],
+            },
+            "level": {
+                "winter": row["winter"] or "",
+                "summer": row["summer"] or "",
+                "autumn": row["autumn"] or "",
+                "spring": row["spring"] or "",
+            },
+            "images": images,
+        }
+
+    def get_pereval_by_id(self, pereval_id):
+        with self.conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute("""
+                SELECT
+                    p.id, p.beauty_title, p.title, p.other_titles, p.connect,
+                    p.add_time, p.latitude, p.longitude, p.height, p.status,
+                    u.email, u.fam, u.name, u.otc, u.phone,
+                    l.winter, l.summer, l.autumn, l.spring
+                FROM pereval p
+                JOIN users u ON u.id = p.user_id
+                LEFT JOIN level l ON l.pereval_id = p.id
+                WHERE p.id = %s
+            """, (pereval_id,))
+            row = cur.fetchone()
+
+            if not row:
+                return None
+
+            cur.execute("""
+                SELECT data, title
+                FROM images
+                WHERE pereval_id = %s
+                ORDER BY id
+            """, (pereval_id,))
+            images = [dict(image) for image in cur.fetchall()]
+
+        return self._build_pereval_response(row, images)
+
+    def get_perevals_by_email(self, email):
+        with self.conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute("""
+                SELECT p.id
+                FROM pereval p
+                JOIN users u ON u.id = p.user_id
+                WHERE u.email = %s
+                ORDER BY p.id
+            """, (email,))
+            pereval_ids = [row["id"] for row in cur.fetchall()]
+
+        return [self.get_pereval_by_id(pereval_id) for pereval_id in pereval_ids]
+
+    def update_pereval(self, pereval_id, data):
+        try:
+            with self.conn:
+                with self.conn.cursor(cursor_factory=RealDictCursor) as cur:
+                    cur.execute("""
+                        SELECT
+                            p.status,
+                            u.email, u.fam, u.name, u.otc, u.phone
+                        FROM pereval p
+                        JOIN users u ON u.id = p.user_id
+                        WHERE p.id = %s
+                    """, (pereval_id,))
+                    current = cur.fetchone()
+
+                    if not current:
+                        return {
+                            "state": 0,
+                            "message": "Запись с указанным id не найдена."
+                        }
+
+                    if current["status"] != "new":
+                        return {
+                            "state": 0,
+                            "message": "Редактирование возможно только для записей со статусом new."
+                        }
+
+                    immutable_user_fields = ("email", "fam", "name", "otc", "phone")
+                    for field in immutable_user_fields:
+                        incoming_value = data["user"].get(field)
+                        current_value = current[field]
+                        if incoming_value != current_value:
+                            return {
+                                "state": 0,
+                                "message": f"Поле user.{field} нельзя изменять."
+                            }
+
+                    cur.execute("""
+                        UPDATE pereval
+                        SET
+                            beauty_title = %s,
+                            title = %s,
+                            other_titles = %s,
+                            connect = %s,
+                            add_time = %s,
+                            latitude = %s,
+                            longitude = %s,
+                            height = %s
+                        WHERE id = %s
+                    """, (
+                        data.get("beauty_title"),
+                        data.get("title"),
+                        data.get("other_titles"),
+                        data.get("connect"),
+                        data.get("add_time"),
+                        float(data["coords"]["latitude"]),
+                        float(data["coords"]["longitude"]),
+                        int(data["coords"]["height"]),
+                        pereval_id
+                    ))
+
+                    level = data.get("level", {})
+                    cur.execute("""
+                        UPDATE level
+                        SET
+                            winter = %s,
+                            summer = %s,
+                            autumn = %s,
+                            spring = %s
+                        WHERE pereval_id = %s
+                    """, (
+                        level.get("winter"),
+                        level.get("summer"),
+                        level.get("autumn"),
+                        level.get("spring"),
+                        pereval_id
+                    ))
+
+                    cur.execute("DELETE FROM images WHERE pereval_id = %s", (pereval_id,))
+                    for img in data.get("images", []):
+                        cur.execute("""
+                            INSERT INTO images (pereval_id, data, title)
+                            VALUES (%s, %s, %s)
+                        """, (
+                            pereval_id,
+                            img.get("data"),
+                            img.get("title")
+                        ))
+
+                    return {
+                        "state": 1,
+                        "message": None
+                    }
+
+        except Exception as e:
+            return {
+                "state": 0,
+                "message": f"Ошибка при обновлении перевала: {e}"
+            }
 
     def close(self):
         self.conn.close()

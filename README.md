@@ -1,6 +1,14 @@
 # REST API для базы перевалов ФСТР
 
-Проект реализует REST API на `FastAPI` для отправки, просмотра и редактирования данных о перевалах.
+Учебный проект по созданию REST API для базы данных ФСТР. API позволяет туристам отправлять информацию о новых перевалах, получать ранее отправленные записи, видеть статус модерации и редактировать данные, пока запись находится в статусе `new`.
+
+## Что реализовано
+
+- класс `Database` для работы с PostgreSQL
+- REST API на `FastAPI`
+- документация Swagger по адресу `/docs`
+- получение параметров подключения к БД из переменных окружения
+- базовые тесты для методов API и слоя работы с БД
 
 ## Функциональность
 
@@ -16,8 +24,8 @@
 - переменные окружения:
   - `FSTR_DB_HOST`
   - `FSTR_DB_PORT`
-  - `FSTR_DB_LOGIN`
-  - `FSTR_DB_PASS`
+  - `FSTR_LOGIN`
+  - `FSTR_PASS`
 
 ## Установка
 
@@ -90,6 +98,44 @@ Content-Type: application/json
 GET /submitData/1
 ```
 
+Пример ответа:
+
+```json
+{
+  "id": 1,
+  "beauty_title": "пер.",
+  "title": "Пхия",
+  "other_titles": "",
+  "connect": "",
+  "add_time": "2024-04-16T10:00:00",
+  "status": "new",
+  "user": {
+    "email": "tourist@example.com",
+    "fam": "Иванов",
+    "name": "Иван",
+    "otc": "Иванович",
+    "phone": "+79990000000"
+  },
+  "coords": {
+    "latitude": "45.3842",
+    "longitude": "7.1525",
+    "height": 1200
+  },
+  "level": {
+    "winter": "",
+    "summer": "1А",
+    "autumn": "1А",
+    "spring": ""
+  },
+  "images": [
+    {
+      "data": "https://example.com/photo.jpg",
+      "title": "Седловина"
+    }
+  ]
+}
+```
+
 ### Обновление перевала
 
 Редактирование возможно только если у записи статус `new`.
@@ -126,12 +172,31 @@ Content-Type: application/json
 GET /submitData/?user__email=tourist@example.com
 ```
 
+## Swagger
+
+После запуска приложения интерактивная документация доступна по адресам:
+
+- `http://127.0.0.1:8000/docs`
+- `http://127.0.0.1:8000/redoc`
+
 ## Тесты
 
-Базовые API-тесты:
+Базовые тесты API:
 
 ```bash
 python -m unittest test_api.py
+```
+
+Тесты для класса `Database`:
+
+```bash
+python -m unittest test_db.py
+```
+
+Запуск всех тестов:
+
+```bash
+python -m unittest discover
 ```
 
 ## Деплой

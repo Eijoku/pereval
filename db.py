@@ -10,8 +10,8 @@ class Database:
         self.conn = psycopg2.connect(
             host=os.getenv("FSTR_DB_HOST"),
             port=os.getenv("FSTR_DB_PORT"),
-            user=os.getenv("FSTR_DB_LOGIN"),
-            password=os.getenv("FSTR_DB_PASS"),
+            user=os.getenv("FSTR_LOGIN") or os.getenv("FSTR_DB_LOGIN"),
+            password=os.getenv("FSTR_PASS") or os.getenv("FSTR_DB_PASS"),
             dbname="pereval"
         )
 

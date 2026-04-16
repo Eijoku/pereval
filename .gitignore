@@ -1,0 +1,14 @@
+# окружение Python
+venv/
+.env
+
+# кэш Python
+__pycache__/
+*.pyc
+
+# IDE (если есть)
+.vscode/
+.idea/
+
+# система
+.DS_Store

@@ -60,7 +60,7 @@ def get_db():
 @app.post("/submitData")
 def submit_data(item: SubmitData):
     try:
-        pereval_id = get_db().add_pereval(item.dict())
+        pereval_id = get_db().add_pereval(item.model_dump())
 
         return {
             "status": 200,
@@ -86,7 +86,7 @@ def get_submit_data(pereval_id: int):
 
 @app.patch("/submitData/{pereval_id}")
 def update_submit_data(pereval_id: int, item: SubmitData):
-    result = get_db().update_pereval(pereval_id, item.dict())
+    result = get_db().update_pereval(pereval_id, item.model_dump())
     if result["state"] == 0 and result["message"] == "Запись с указанным id не найдена.":
         raise HTTPException(status_code=404, detail=result["message"])
     return result

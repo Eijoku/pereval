@@ -1,6 +1,8 @@
 # окружение Python
 venv/
 .env
+.codex
+
 
 # кэш Python
 __pycache__/
